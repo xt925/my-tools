@@ -133,6 +133,9 @@ pm2 restart my-tools
 - 发布任务由独立进程执行，关闭页面不会中断；`pm2 restart` 重启服务后页面会自动重连并显示结果。
 - 运行日志：`/var/www/my-tools/.deploy/deploy.log`，状态文件：`/var/www/my-tools/.deploy/status.json`（均已 gitignore）。
 - 同一时间只允许一个发布任务。
+- 发布中（`git pull` / `npm ci` / `npm run build` 阶段）可点击「取消发布」，取消后按钮变为「重试发布」；进入「重启服务」阶段后不可取消。
+- 每个步骤都有超时保护，超时会自动终止当前命令并标记失败，可直接重试。默认超时：拉取代码 60 秒、安装依赖 300 秒、构建 300 秒、重启 60 秒；可用环境变量 `DEPLOY_PULL_TIMEOUT_SECONDS`、`DEPLOY_INSTALL_TIMEOUT_SECONDS`、`DEPLOY_BUILD_TIMEOUT_SECONDS`、`DEPLOY_RESTART_TIMEOUT_SECONDS` 调整（修改后需重启服务生效）。
+- 拉取代码禁用了终端交互提示（`GIT_TERMINAL_PROMPT=0`），避免凭据询问卡住；`git pull` 使用 `--ff-only`，服务器存在分叉提交时会直接失败并提示，不会产生合并提交。
 
 管理员账号（单账号）二选一配置：
 
@@ -194,4 +197,4 @@ curl -s "https://tools.ruohao.com.cn/socket.io/?EIO=4&transport=polling"
 ## 变更记录
 
 - 2026-11-25：首次部署上线，域名 `tools.ruohao.com.cn`，HTTPS 证书签发完成。
-- 2026-12-21：新增 SVG 描边转轮廓工具页与 `/admin` 部署后台（单管理员账号、一键发布）。
+- 2026-12-21：新增 SVG 描边转轮廓工具页与 `/admin` 部署后台（单管理员账号、一键发布、取消/重试、步骤超时保护）。

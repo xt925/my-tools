@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import express from 'express'
-import { getDeployStatus, reconcileDeployStatus, startDeploy } from './deploy.js'
+import { cancelDeploy, getDeployStatus, reconcileDeployStatus, startDeploy } from './deploy.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const APP_ROOT = path.resolve(__dirname, '..')
@@ -227,6 +227,21 @@ export function registerAdminRoutes(app) {
       }
       console.error('启动发布失败:', err)
       res.status(500).json({ error: `启动发布失败：${err.message}` })
+    }
+  })
+
+  router.post('/deploy/cancel', requireAuth, async (req, res) => {
+    try {
+      res.json(await cancelDeploy(DEPLOY_ROOT))
+    } catch (err) {
+      if (err.code === 'DEPLOY_RESTARTING') {
+        return res.status(409).json({ error: '服务正在重启，无法取消。' })
+      }
+      if (err.code === 'NO_DEPLOY') {
+        return res.status(409).json({ error: '没有可取消的发布任务。' })
+      }
+      console.error('取消发布失败:', err)
+      res.status(500).json({ error: `取消发布失败：${err.message}` })
     }
   })
 

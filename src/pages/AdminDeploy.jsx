@@ -6,14 +6,16 @@ const STATE_LABEL = {
   running: '发布中',
   restarting: '重启服务中',
   success: '发布成功',
-  failed: '发布失败'
+  failed: '发布失败',
+  cancelled: '已取消'
 }
 
 const STEP_STATE_LABEL = {
   pending: '等待中',
   running: '执行中',
   success: '已完成',
-  failed: '失败'
+  failed: '失败',
+  cancelled: '已取消'
 }
 
 function formatTime(ms) {
@@ -59,6 +61,19 @@ function StepIcon({ state, index }) {
       </svg>
     )
   }
+  if (state === 'cancelled') {
+    return (
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path
+          d="M4 8h8"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+        />
+      </svg>
+    )
+  }
   return index + 1
 }
 
@@ -77,6 +92,7 @@ export default function AdminDeploy() {
   const [actionError, setActionError] = useState('')
   const [pollError, setPollError] = useState('')
   const [starting, setStarting] = useState(false)
+  const [cancelling, setCancelling] = useState(false)
   const logRef = useRef(null)
 
   useEffect(() => {
@@ -205,11 +221,12 @@ export default function AdminDeploy() {
     setActionError('')
     setPollError('')
     setLoginError('')
+    setCancelling(false)
     setSession(prev => ({ ...prev, authenticated: false, username: '' }))
   }
 
   const handleDeploy = async () => {
-    if (starting || inFlight) return
+    if (starting || inFlight || cancelling) return
     setStarting(true)
     setActionError('')
     try {
@@ -235,6 +252,36 @@ export default function AdminDeploy() {
       setActionError('网络错误，请检查服务是否可用后重试。')
     } finally {
       setStarting(false)
+    }
+  }
+
+  const handleCancel = async () => {
+    if (cancelling) return
+    setCancelling(true)
+    setActionError('')
+    try {
+      const res = await fetch('/api/admin/deploy/cancel', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}'
+      })
+      const data = await res.json().catch(() => ({}))
+      if (res.status === 401) {
+        setSession(prev => ({ ...prev, authenticated: false, username: '' }))
+        setLoginError('登录已过期，请重新登录。')
+        return
+      }
+      if (!res.ok) {
+        setActionError(data.error || `取消发布失败（${res.status}）`)
+        return
+      }
+      setJob(data)
+      setPollError('')
+    } catch {
+      setActionError('网络错误，请检查服务是否可用后重试。')
+    } finally {
+      setCancelling(false)
     }
   }
 
@@ -319,14 +366,23 @@ export default function AdminDeploy() {
 
   let description = '将依次执行以上步骤，发布完成后服务会自动重启。'
   if (state === 'running') {
-    description = '正在执行发布流程，关闭页面不会中断后台任务。'
+    description = '正在执行发布流程，如长时间无响应可取消后重新尝试。'
   } else if (state === 'restarting') {
     description = '正在重启服务，页面会自动重连并更新结果。'
   } else if (state === 'success') {
     description = `上次发布成功${metaParts.length ? ` · ${metaParts.join(' · ')}` : ''}`
   } else if (state === 'failed') {
-    description = `上次发布失败${metaParts.length ? ` · ${metaParts.join(' · ')}` : ''}`
+    description = `上次发布失败${metaParts.length ? ` · ${metaParts.join(' · ')}` : ''}，可重试发布。`
+  } else if (state === 'cancelled') {
+    description = `上次发布已取消${metaParts.length ? ` · ${metaParts.join(' · ')}` : ''}，可重新尝试。`
   }
+
+  const deployLabel =
+    state === 'failed' || state === 'cancelled'
+      ? '重试发布'
+      : state === 'success'
+        ? '再次发布'
+        : '开始发布'
 
   return (
     <div className="admin-page">
@@ -354,14 +410,26 @@ export default function AdminDeploy() {
           </div>
           <p className="muted">{description}</p>
         </div>
-        <button
-          type="button"
-          className="btn primary admin-deploy-btn"
-          onClick={handleDeploy}
-          disabled={inFlight || starting}
-        >
-          {inFlight ? '发布中…' : starting ? '正在启动…' : '开始发布'}
-        </button>
+        <div className="admin-actions">
+          {state === 'running' && (
+            <button
+              type="button"
+              className="btn danger admin-cancel-btn"
+              onClick={handleCancel}
+              disabled={cancelling}
+            >
+              {cancelling ? '取消中…' : '取消发布'}
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn primary admin-deploy-btn"
+            onClick={handleDeploy}
+            disabled={inFlight || starting || cancelling}
+          >
+            {inFlight ? '发布中…' : starting ? '正在启动…' : deployLabel}
+          </button>
+        </div>
       </section>
 
       {status?.state === 'failed' && status.error && (

@@ -1304,11 +1304,22 @@ a {
   line-height: 1.6;
 }
 
+.admin-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
 .admin-deploy-btn {
   flex-shrink: 0;
   min-width: 128px;
   padding: 10px 20px;
   font-weight: 600;
+}
+
+.admin-cancel-btn {
+  padding: 10px 16px;
 }
 
 .admin-badge-state {
@@ -1359,6 +1370,12 @@ a {
   color: #ffb4b4;
   background: rgba(239, 68, 68, 0.12);
   border-color: rgba(239, 68, 68, 0.35);
+}
+
+.admin-badge-state.cancelled {
+  color: #dcc28a;
+  background: rgba(245, 158, 11, 0.1);
+  border-color: rgba(245, 158, 11, 0.3);
 }
 
 @keyframes admin-pulse {
@@ -1442,6 +1459,11 @@ a {
   background: rgba(239, 68, 68, 0.08);
 }
 
+.admin-step.cancelled {
+  border-color: rgba(139, 147, 167, 0.35);
+  background: rgba(139, 147, 167, 0.06);
+}
+
 .admin-step-top {
   display: flex;
   align-items: center;
@@ -1485,6 +1507,12 @@ a {
   color: #ff8c8c;
 }
 
+.admin-step.cancelled .admin-step-icon {
+  border-color: rgba(139, 147, 167, 0.4);
+  background: rgba(139, 147, 167, 0.1);
+  color: #c2c9d8;
+}
+
 .admin-spinner {
   width: 12px;
   height: 12px;
@@ -1516,6 +1544,10 @@ a {
 
 .admin-step.failed .admin-step-state {
   color: #ffb4b4;
+}
+
+.admin-step.cancelled .admin-step-state {
+  color: #c2c9d8;
 }
 
 .admin-step-name {
@@ -1581,7 +1613,13 @@ a {
     flex-direction: column;
   }
 
-  .admin-deploy-btn {
+  .admin-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .admin-deploy-btn,
+  .admin-cancel-btn {
     width: 100%;
   }
 

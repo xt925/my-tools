@@ -67,13 +67,33 @@ function isPidAlive(pid) {
   }
 }
 
+export function killProcessGroup(pid, signal = 'SIGTERM') {
+  if (!Number.isInteger(pid) || pid <= 0) return
+  try {
+    process.kill(-pid, signal)
+  } catch (err) {
+    if (err.code === 'ESRCH') return
+    try {
+      process.kill(pid, signal)
+    } catch {
+      // 进程已退出
+    }
+  }
+}
+
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms))
+}
+
 function markFailed(rootDir, status, reason) {
+  if (status.activeChildPid) killProcessGroup(status.activeChildPid, 'SIGKILL')
   const finishedAt = Date.now()
   const next = {
     ...status,
     state: 'failed',
     error: reason,
     finishedAt,
+    activeChildPid: null,
     steps: (status.steps || []).map(step =>
       step.state === 'running' ? { ...step, state: 'failed' } : step
     )
@@ -175,6 +195,56 @@ export function startDeploy(rootDir, runnerPath) {
     env: process.env
   })
   child.unref()
+
+  return getDeployStatus(rootDir)
+}
+
+export async function cancelDeploy(rootDir) {
+  const raw = refreshStaleStatus(rootDir, readDeployStatus(rootDir))
+  if (!raw) {
+    const err = new Error('没有可取消的发布任务')
+    err.code = 'NO_DEPLOY'
+    throw err
+  }
+  if (raw.state === 'restarting') {
+    const err = new Error('服务正在重启，无法取消')
+    err.code = 'DEPLOY_RESTARTING'
+    throw err
+  }
+  if (raw.state !== 'running') return getDeployStatus(rootDir)
+
+  const graceMs = 1400
+  if (raw.runnerPid) {
+    try {
+      process.kill(raw.runnerPid, 'SIGTERM')
+    } catch {
+      // 进程已退出
+    }
+    const deadline = Date.now() + graceMs
+    while (Date.now() < deadline && isPidAlive(raw.runnerPid)) {
+      await sleep(100)
+    }
+  } else {
+    await sleep(150)
+  }
+
+  const latest = readDeployStatus(rootDir)
+  if (latest && latest.state === 'running') {
+    if (latest.runnerPid) killProcessGroup(latest.runnerPid, 'SIGKILL')
+    if (latest.activeChildPid) killProcessGroup(latest.activeChildPid, 'SIGKILL')
+    const next = {
+      ...latest,
+      state: 'cancelled',
+      error: '发布已取消',
+      finishedAt: Date.now(),
+      activeChildPid: null,
+      steps: (latest.steps || []).map(step =>
+        step.state === 'running' ? { ...step, state: 'cancelled' } : step
+      )
+    }
+    writeDeployStatus(rootDir, next)
+    appendDeployLog(rootDir, '\n[deploy] ✗ 发布已取消\n')
+  }
 
   return getDeployStatus(rootDir)
 }

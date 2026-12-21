@@ -5,6 +5,7 @@ import path from 'node:path'
 import { exec } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { Server } from 'socket.io'
+import { registerAdminRoutes } from './admin.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const STORAGE_DIR = path.join(__dirname, '..', 'storage')
@@ -25,6 +26,9 @@ const IMAGE_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif'])
 const VIDEO_EXT = new Set(['.webm', '.mp4', '.mov'])
 
 const app = express()
+app.set('trust proxy', 1)
+
+registerAdminRoutes(app)
 
 // 静态访问已保存的媒体文件
 app.use('/media', express.static(STORAGE_DIR))

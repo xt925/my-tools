@@ -10,6 +10,8 @@
 | 站点 | https://tools.ruohao.com.cn |
 | 摄像头 | https://tools.ruohao.com.cn/camera |
 | Scrum Poker | https://tools.ruohao.com.cn/scrum-poker |
+| SVG 描边转轮廓 | https://tools.ruohao.com.cn/svg-outline |
+| 部署后台 | https://tools.ruohao.com.cn/admin |
 
 访问验证（2026-11-25）：
 
@@ -114,6 +116,44 @@ pm2 restart my-tools
 
 只改后端时最少执行 `git pull && pm2 restart my-tools`；改了前端必须重新 `npm run build`。
 
+## 部署后台（一键发布）
+
+访问 `https://tools.ruohao.com.cn/admin`，登录后点击「开始发布」，服务端会依次执行：
+
+```
+git pull --ff-only
+npm ci --include=dev
+npm run build
+pm2 restart my-tools
+```
+
+说明：
+
+- 首次使用该功能仍需 SSH 手动更新一次代码（见「日常更新」）。
+- 发布任务由独立进程执行，关闭页面不会中断；`pm2 restart` 重启服务后页面会自动重连并显示结果。
+- 运行日志：`/var/www/my-tools/.deploy/deploy.log`，状态文件：`/var/www/my-tools/.deploy/status.json`（均已 gitignore）。
+- 同一时间只允许一个发布任务。
+
+管理员账号（单账号）二选一配置：
+
+方式一：在服务器项目根目录创建 `.admin.json`（推荐，改完即生效，无需重启）：
+
+```bash
+cd /var/www/my-tools
+printf '{\n  "username": "admin",\n  "password": "换成一个强密码"\n}\n' > .admin.json
+chmod 600 .admin.json
+```
+
+方式二：环境变量 `ADMIN_USERNAME`、`ADMIN_PASSWORD`（优先级高于 `.admin.json`，修改后需重启进程使环境变量生效）。可选 `DEPLOY_PM2_APP` 指定 pm2 进程名，默认 `my-tools`。
+
+安全说明：
+
+- 未配置账号时后台登录会直接禁用。
+- 登录态使用 HttpOnly + SameSite=Strict 的签名 Cookie，有效期 12 小时；修改密码后旧登录态自动失效。
+- 同一 IP 连续输错 8 次密码会锁定 10 分钟。
+- 部署命令固定写死，不接受前端传入的命令参数。
+- 如在本地开发环境测试，可用 `ADMIN_USERNAME=admin ADMIN_PASSWORD=xxx DEPLOY_ROOT=/tmp/xxx npm run dev` 隔离真实仓库。
+
 ## 首次部署（从零）
 
 ```bash
@@ -154,3 +194,4 @@ curl -s "https://tools.ruohao.com.cn/socket.io/?EIO=4&transport=polling"
 ## 变更记录
 
 - 2026-11-25：首次部署上线，域名 `tools.ruohao.com.cn`，HTTPS 证书签发完成。
+- 2026-12-21：新增 SVG 描边转轮廓工具页与 `/admin` 部署后台（单管理员账号、一键发布）。

@@ -32,6 +32,9 @@ export default function Home() {
           </Link>
         ))}
       </div>
+      <div className="home-admin">
+        <Link to="/admin">部署后台 →</Link>
+      </div>
     </div>
   )
 }

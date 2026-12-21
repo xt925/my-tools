@@ -3,3 +3,5 @@ dist
 storage
 .DS_Store
 *.log
+.admin.json
+.deploy

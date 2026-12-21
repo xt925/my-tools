@@ -10,6 +10,11 @@ const tools = [
     path: '/scrum-poker',
     title: 'Scrum Poker',
     desc: '多人实时敏捷估点，创建或输入房间号，各自选择后由主持人揭晓。'
+  },
+  {
+    path: '/svg-outline',
+    title: 'SVG 描边转轮廓',
+    desc: '粘贴或上传 SVG，将描边（stroke）转为填充轮廓（outline），并下载处理后的 SVG。'
   }
 ]
 
